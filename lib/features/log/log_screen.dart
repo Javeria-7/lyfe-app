@@ -142,14 +142,22 @@ class _LogScreenState extends State<LogScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _createMyFood,
-                    icon: const Icon(Icons.add_rounded, color: LyfeColors.cyan),
-                    label: const Text('create my food (snack, label, homemade)',
-                        style: TextStyle(color: LyfeColors.cyan, fontWeight: FontWeight.w700)),
-                  ),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => context.go('/log/notes'),
+                      icon: const Icon(Icons.edit_note_rounded, color: LyfeColors.lime),
+                      label: const Text('quick note (AI)',
+                          style: TextStyle(color: LyfeColors.lime, fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton.icon(
+                      onPressed: _createMyFood,
+                      icon: const Icon(Icons.add_rounded, color: LyfeColors.cyan),
+                      label: const Text('create my food',
+                          style: TextStyle(color: LyfeColors.cyan, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
                 ),
               ],
             ),

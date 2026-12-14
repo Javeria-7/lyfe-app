@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/coach/coach_screen.dart';
 import '../features/log/log_screen.dart';
+import '../features/notes/quick_notes_screen.dart';
 import '../features/onboarding/basics_screen.dart';
 import '../features/onboarding/health_screen.dart';
 import '../features/onboarding/plan_screen.dart';
@@ -70,6 +71,7 @@ final appRouter = GoRouter(
       routes: [
         GoRoute(path: '/today', builder: (context, state) => const TodayScreen()),
         GoRoute(path: '/log', builder: (context, state) => const LogScreen()),
+        GoRoute(path: '/log/notes', builder: (context, state) => const QuickNotesScreen()),
         GoRoute(
           path: '/rhythm',
           builder: (context, state) => const ComingNextScreen(
