@@ -1,0 +1,63 @@
+import 'package:flutter/material.dart';
+
+/// Everything the user picks during onboarding, kept in one place
+/// until the "Your plan" screen saves it to Supabase.
+class OnboardingData {
+  // The basics
+  String sex = 'female'; // only for the nutrition maths
+  int? age;
+  double? heightCm;
+  double? weightKg;
+  String activity = 'light'; // sedentary | light | moderate | very_active
+  String goal = 'maintain'; // lose | maintain | gain (what the engine uses)
+  String goalDetail = 'eat_better'; // what the user actually picked
+
+  // Your day
+  String? role;
+  String? eatPlace;
+  String? budget;
+  TimeOfDay wake = const TimeOfDay(hour: 7, minute: 30);
+  TimeOfDay sleep = const TimeOfDay(hour: 23, minute: 30);
+
+  // Health (optional)
+  final Set<String> conditions = {};
+  final List<String> supplements = [];
+  final Set<String> avoidFoods = {};
+  bool cycleSync = false;
+
+  // Privacy
+  bool aiOptIn = false;
+
+  static String _hhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// One row for the `profiles` table.
+  Map<String, dynamic> toProfileRow(String userId) => {
+        'id': userId,
+        'age': age,
+        'sex': sex,
+        'weight_kg': weightKg,
+        'height_cm': heightCm,
+        'activity': activity,
+        'goal': goal,
+        'goal_detail': goalDetail,
+        'life_stage': 'none',
+        'conditions': conditions.toList(),
+        'timezone': 'Asia/Karachi',
+        'role': role,
+        'eat_place': eatPlace,
+        'food_budget': budget,
+        'wake_time': _hhmm(wake),
+        'sleep_time': _hhmm(sleep),
+        'avoid_foods': avoidFoods.toList(),
+        'supplements': supplements,
+        'cycle_sync': sex == 'female' && cycleSync,
+        'ai_improve_opt_in': aiOptIn,
+        'onboarded_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+}
+
+/// Shared by all onboarding screens (simple for now; we'll move to proper
+/// state management when the app grows).
+final onboarding = OnboardingData();
