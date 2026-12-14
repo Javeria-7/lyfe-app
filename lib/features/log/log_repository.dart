@@ -31,6 +31,7 @@ class LogRepository {
     required String name,
     required String servingName,
     required double kcal,
+    double? servingG,
     double? proteinG,
     double? carbsG,
     double? fatG,
@@ -40,6 +41,7 @@ class LogRepository {
       _db.from('my_foods').insert({
         'name': name,
         'serving_name': servingName,
+        'serving_g': servingG,
         'kcal': kcal,
         'protein_g': proteinG,
         'carbs_g': carbsG,

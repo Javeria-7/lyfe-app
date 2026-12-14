@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/auth/auth_screen.dart';
+import '../features/coach/coach_screen.dart';
 import '../features/log/log_screen.dart';
 import '../features/onboarding/basics_screen.dart';
 import '../features/onboarding/health_screen.dart';
@@ -74,11 +75,7 @@ final appRouter = GoRouter(
           builder: (context, state) => const ComingNextScreen(
               title: 'rhythm', message: 'Sleep, workouts, weight and cycle come soon.'),
         ),
-        GoRoute(
-          path: '/coach',
-          builder: (context, state) => const ComingNextScreen(
-              title: 'coach', message: 'Your AI meal coach comes soon.'),
-        ),
+        GoRoute(path: '/coach', builder: (context, state) => const CoachScreen()),
       ],
     ),
   ],

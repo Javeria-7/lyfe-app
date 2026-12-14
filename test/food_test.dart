@@ -40,4 +40,14 @@ void main() {
     expect(mealForTime(DateTime(2026, 1, 1, 17)), 'snack');
     expect(mealForTime(DateTime(2026, 1, 1, 21)), 'dinner');
   });
+
+  test('my food with grams per serving logs grams too', () {
+    final bar = Food.fromMyRow({
+      'id': 3, 'name': 'Protein bar', 'serving_name': '1 bar', 'serving_g': 60,
+      'kcal': 220, 'protein_g': 20,
+    });
+    final row = bar.toLogRow(servings: 1.5, meal: 'snack');
+    expect(row['grams'], 90);
+    expect(row['protein_g'], 30);
+  });
 }

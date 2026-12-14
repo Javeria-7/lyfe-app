@@ -48,6 +48,7 @@ class Food {
         id: 'my:${r['id']}',
         name: r['name'] as String,
         servingName: r['serving_name'] as String,
+        servingG: (r['serving_g'] as num?)?.toDouble(),
         kcal: _n(r['kcal']),
         proteinG: _n(r['protein_g']),
         carbsG: _n(r['carbs_g']),

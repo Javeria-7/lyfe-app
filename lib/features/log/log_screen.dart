@@ -253,6 +253,23 @@ class _ServingsSheet extends StatefulWidget {
 class _ServingsSheetState extends State<_ServingsSheet> {
   double _servings = 1;
   bool _saving = false;
+  bool _byGrams = false;
+  late final _grams = TextEditingController(
+      text: widget.food.servingG?.round().toString() ?? '');
+
+  @override
+  void dispose() {
+    _grams.dispose();
+    super.dispose();
+  }
+
+  /// Typing grams works out the servings for us.
+  void _onGrams(String v) {
+    final g = double.tryParse(v.trim());
+    final per = widget.food.servingG;
+    if (g == null || per == null || per <= 0) return;
+    setState(() => _servings = (g / per).clamp(0.05, 30.0).toDouble());
+  }
 
   Future<void> _add() async {
     setState(() => _saving = true);
@@ -268,8 +285,9 @@ class _ServingsSheetState extends State<_ServingsSheet> {
     }
   }
 
-  String get _amount =>
-      _servings == _servings.roundToDouble() ? _servings.toInt().toString() : _servings.toString();
+  String get _amount => _servings == _servings.roundToDouble()
+      ? _servings.toInt().toString()
+      : _servings.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +301,9 @@ class _ServingsSheetState extends State<_ServingsSheet> {
           ),
         );
 
-    return SafeArea(
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
         child: Column(
@@ -295,7 +315,36 @@ class _ServingsSheetState extends State<_ServingsSheet> {
             Text('${f.servingName} per serving',
                 style: const TextStyle(color: LyfeColors.muted)),
             const SizedBox(height: 18),
-            Row(
+            if (f.servingG != null) ...[
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('servings')),
+                  ButtonSegment(value: true, label: Text('grams')),
+                ],
+                selected: {_byGrams},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => setState(() {
+                  _byGrams = s.first;
+                  if (_byGrams) {
+                    _grams.text = (f.servingG! * _servings).round().toString();
+                  }
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_byGrams)
+              TextField(
+                controller: _grams,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                onChanged: _onGrams,
+                textAlign: TextAlign.center,
+                style: lyfeDisplay(24),
+                decoration: const InputDecoration(labelText: 'how many grams?', suffixText: 'g'),
+              )
+            else
+              Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton.filledTonal(
@@ -327,6 +376,7 @@ class _ServingsSheetState extends State<_ServingsSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -345,6 +395,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _serving = TextEditingController(text: '1 pack');
+  final _servingG = TextEditingController();
   final _kcal = TextEditingController();
   final _protein = TextEditingController();
   final _carbs = TextEditingController();
@@ -355,7 +406,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
 
   @override
   void dispose() {
-    for (final c in [_name, _serving, _kcal, _protein, _carbs, _fat, _sodium]) {
+    for (final c in [_name, _serving, _servingG, _kcal, _protein, _carbs, _fat, _sodium]) {
       c.dispose();
     }
     super.dispose();
@@ -371,6 +422,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
         name: _name.text.trim(),
         servingName: _serving.text.trim().isEmpty ? '1 serving' : _serving.text.trim(),
         kcal: _num(_kcal)!,
+        servingG: _num(_servingG),
         proteinG: _num(_protein),
         carbsG: _num(_carbs),
         fatG: _num(_fat),
@@ -423,10 +475,25 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
                   validator: (v) => (v ?? '').trim().isEmpty ? 'Give it a name' : null,
                 ),
                 const SizedBox(height: 10),
-                TextFormField(
-                  controller: _serving,
-                  decoration: const InputDecoration(labelText: 'one serving is… (1 pack, 1 bowl)'),
-                ),
+                Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      controller: _serving,
+                      decoration: const InputDecoration(labelText: 'one serving is… (1 pack)'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: _servingG,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                      decoration: const InputDecoration(labelText: 'grams (optional)'),
+                    ),
+                  ),
+                ]),
                 const SizedBox(height: 10),
                 Row(children: [
                   _numField('kcal', _kcal, required: true),
