@@ -1,0 +1,464 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/theme.dart';
+import '../../widgets/gradient_button.dart';
+import 'food.dart';
+import 'log_repository.dart';
+
+/// Screen 9 · Add food: pick a meal, search, tap +, choose servings, done.
+class LogScreen extends StatefulWidget {
+  const LogScreen({super.key});
+
+  @override
+  State<LogScreen> createState() => _LogScreenState();
+}
+
+class _LogScreenState extends State<LogScreen> {
+  final _repo = LogRepository();
+  final _search = TextEditingController();
+  Timer? _debounce;
+
+  String _meal = mealForTime(DateTime.now());
+  List<Food> _foods = [];
+  bool _loading = true;
+  String? _error;
+
+  static const _meals = ['breakfast', 'lunch', 'dinner', 'snack', 'suhoor', 'iftar'];
+
+  @override
+  void initState() {
+    super.initState();
+    _runSearch();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Wait until the user stops typing for 300 ms, then search.
+  void _onTyped(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _runSearch);
+  }
+
+  Future<void> _runSearch() async {
+    setState(() => _loading = true);
+    try {
+      final foods = await _repo.search(_search.text);
+      if (mounted) setState(() {
+        _foods = foods;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = "Couldn't load foods. Check your internet.");
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openFood(Food food) async {
+    final logged = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: LyfeColors.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => _ServingsSheet(food: food, meal: _meal, repo: _repo),
+    );
+    if (logged == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${food.name} added to $_meal ✓'),
+        action: SnackBarAction(label: 'See today', onPressed: () => context.go('/today')),
+      ));
+    }
+  }
+
+  Future<void> _createMyFood() async {
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: LyfeColors.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => _MyFoodSheet(repo: _repo),
+    );
+    if (saved == true) _runSearch();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text("what's on your plate?", style: lyfeDisplay(26)),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _search,
+                  onChanged: _onTyped,
+                  textInputAction: TextInputAction.search,
+                  decoration: const InputDecoration(
+                    hintText: 'search roti, daal, egg…',
+                    prefixIcon: Icon(Icons.search_rounded, color: LyfeColors.muted),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 40,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _meals.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) {
+                      final m = _meals[i];
+                      final on = m == _meal;
+                      return ChoiceChip(
+                        label: Text(m),
+                        selected: on,
+                        onSelected: (_) => setState(() => _meal = m),
+                        showCheckmark: false,
+                        selectedColor: LyfeColors.violet,
+                        backgroundColor: LyfeColors.field,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                        labelStyle: TextStyle(
+                          color: on ? LyfeColors.bgDeep : LyfeColors.soft,
+                          fontWeight: on ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _createMyFood,
+                    icon: const Icon(Icons.add_rounded, color: LyfeColors.cyan),
+                    label: const Text('create my food (snack, label, homemade)',
+                        style: TextStyle(color: LyfeColors.cyan, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _buildList()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    if (_loading && _foods.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(child: Text(_error!, style: const TextStyle(color: LyfeColors.soft)));
+    }
+    if (_foods.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text("Not found yet. Tap 'create my food' to add it once, then it's one tap.",
+              textAlign: TextAlign.center, style: TextStyle(color: LyfeColors.soft)),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      itemCount: _foods.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) => _FoodTile(food: _foods[i], onTap: () => _openFood(_foods[i])),
+    );
+  }
+}
+
+class _FoodTile extends StatelessWidget {
+  const _FoodTile({required this.food, required this.onTap});
+
+  final Food food;
+  final VoidCallback onTap;
+
+  static (Color, Color) tagColors(String? tag) => switch (tag) {
+        'treat' => (const Color(0xFF2A2119), const Color(0xFFFFC7A8)),
+        'balanced' => (const Color(0xFF231D35), LyfeColors.lavender),
+        _ => (const Color(0xFF172621), const Color(0xFF9DF0D2)),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = tagColors(food.tag);
+    return Material(
+      color: LyfeColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(food.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text('${food.servingName} · ${food.kcal.round()} kcal${food.isMine ? ' · mine' : ''}',
+                        style: const TextStyle(fontSize: 12, color: LyfeColors.muted)),
+                  ],
+                ),
+              ),
+              if (food.tag != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+                  child: Text(food.tag!,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+                ),
+              const SizedBox(width: 8),
+              const Icon(Icons.add_circle_rounded, color: LyfeColors.lime, semanticLabel: 'Add'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet: choose how many servings, see the numbers, add.
+class _ServingsSheet extends StatefulWidget {
+  const _ServingsSheet({required this.food, required this.meal, required this.repo});
+
+  final Food food;
+  final String meal;
+  final LogRepository repo;
+
+  @override
+  State<_ServingsSheet> createState() => _ServingsSheetState();
+}
+
+class _ServingsSheetState extends State<_ServingsSheet> {
+  double _servings = 1;
+  bool _saving = false;
+
+  Future<void> _add() async {
+    setState(() => _saving = true);
+    try {
+      await widget.repo.log(widget.food, servings: _servings, meal: widget.meal);
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Couldn't save. Check your internet and try again.")));
+      }
+    }
+  }
+
+  String get _amount =>
+      _servings == _servings.roundToDouble() ? _servings.toInt().toString() : _servings.toString();
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.food;
+    Widget stat(String label, double v, String unit) => Expanded(
+          child: Column(
+            children: [
+              Text('${v.round()}$unit', style: lyfeDisplay(20)),
+              Text(label, style: const TextStyle(fontSize: 12, color: LyfeColors.muted)),
+            ],
+          ),
+        );
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(f.name, style: lyfeDisplay(22)),
+            const SizedBox(height: 4),
+            Text('${f.servingName} per serving',
+                style: const TextStyle(color: LyfeColors.muted)),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Less',
+                  onPressed: _servings > 0.5 ? () => setState(() => _servings -= 0.5) : null,
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                const SizedBox(width: 18),
+                Text('$_amount × ${f.servingName}', style: lyfeDisplay(20)),
+                const SizedBox(width: 18),
+                IconButton.filledTonal(
+                  tooltip: 'More',
+                  onPressed: _servings < 10 ? () => setState(() => _servings += 0.5) : null,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                stat('kcal', f.kcal * _servings, ''),
+                stat('protein', f.proteinG * _servings, ' g'),
+                stat('carbs', f.carbsG * _servings, ' g'),
+                stat('fat', f.fatG * _servings, ' g'),
+              ],
+            ),
+            const SizedBox(height: 22),
+            GradientButton(label: 'Add to ${widget.meal}', loading: _saving, onPressed: _add),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet: save a food once (e.g. from a snack's label).
+class _MyFoodSheet extends StatefulWidget {
+  const _MyFoodSheet({required this.repo});
+
+  final LogRepository repo;
+
+  @override
+  State<_MyFoodSheet> createState() => _MyFoodSheetState();
+}
+
+class _MyFoodSheetState extends State<_MyFoodSheet> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _serving = TextEditingController(text: '1 pack');
+  final _kcal = TextEditingController();
+  final _protein = TextEditingController();
+  final _carbs = TextEditingController();
+  final _fat = TextEditingController();
+  final _sodium = TextEditingController();
+  String _tag = 'treat';
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _serving, _kcal, _protein, _carbs, _fat, _sodium]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  double? _num(TextEditingController c) => double.tryParse(c.text.trim());
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _saving = true);
+    try {
+      await widget.repo.saveMyFood(
+        name: _name.text.trim(),
+        servingName: _serving.text.trim().isEmpty ? '1 serving' : _serving.text.trim(),
+        kcal: _num(_kcal)!,
+        proteinG: _num(_protein),
+        carbsG: _num(_carbs),
+        fatG: _num(_fat),
+        sodiumMg: _num(_sodium),
+        tag: _tag,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Couldn't save. Check your internet and try again.")));
+      }
+    }
+  }
+
+  Widget _numField(String label, TextEditingController c, {bool required = false}) => Expanded(
+        child: TextFormField(
+          controller: c,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+          decoration: InputDecoration(labelText: label),
+          validator: required
+              ? (v) => double.tryParse(v?.trim() ?? '') == null ? 'needed' : null
+              : null,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // keeps the form above the keyboard
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('create my food', style: lyfeDisplay(22)),
+                const SizedBox(height: 4),
+                const Text('Copy the numbers from the label, for ONE serving.',
+                    style: TextStyle(color: LyfeColors.muted)),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'name (e.g. masala noodles)'),
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Give it a name' : null,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _serving,
+                  decoration: const InputDecoration(labelText: 'one serving is… (1 pack, 1 bowl)'),
+                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  _numField('kcal', _kcal, required: true),
+                  const SizedBox(width: 10),
+                  _numField('sodium mg', _sodium),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  _numField('protein g', _protein),
+                  const SizedBox(width: 10),
+                  _numField('carbs g', _carbs),
+                  const SizedBox(width: 10),
+                  _numField('fat g', _fat),
+                ]),
+                const SizedBox(height: 14),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'nourishing', label: Text('nourishing')),
+                    ButtonSegment(value: 'balanced', label: Text('balanced')),
+                    ButtonSegment(value: 'treat', label: Text('treat')),
+                  ],
+                  selected: {_tag},
+                  onSelectionChanged: (s) => setState(() => _tag = s.first),
+                  showSelectedIcon: false,
+                ),
+                const SizedBox(height: 20),
+                GradientButton(label: 'Save to my foods', loading: _saving, onPressed: _save),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

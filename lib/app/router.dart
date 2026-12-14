@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/auth/auth_screen.dart';
+import '../features/log/log_screen.dart';
 import '../features/onboarding/basics_screen.dart';
 import '../features/onboarding/health_screen.dart';
 import '../features/onboarding/plan_screen.dart';
@@ -67,11 +68,7 @@ final appRouter = GoRouter(
           AppShell(location: state.matchedLocation, child: child),
       routes: [
         GoRoute(path: '/today', builder: (context, state) => const TodayScreen()),
-        GoRoute(
-          path: '/log',
-          builder: (context, state) => const ComingNextScreen(
-              title: 'log food', message: 'Search, scan and quick notes come in the next build step.'),
-        ),
+        GoRoute(path: '/log', builder: (context, state) => const LogScreen()),
         GoRoute(
           path: '/rhythm',
           builder: (context, state) => const ComingNextScreen(
