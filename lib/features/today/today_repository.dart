@@ -1,0 +1,103 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../onboarding/nutrition_plan.dart';
+import '../onboarding/onboarding_data.dart';
+
+/// What the Today screen shows, loaded in one go.
+class TodaySnapshot {
+  const TodaySnapshot({
+    required this.firstName,
+    required this.plan,
+    required this.waterTargetMl,
+    required this.kcal,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.sodiumMg,
+    required this.foodCount,
+    required this.waterMl,
+  });
+
+  final String firstName;
+  final NutritionPlan plan;
+  final int waterTargetMl;
+  final double kcal, proteinG, carbsG, fatG, sodiumMg;
+  final int foodCount;
+  final int waterMl;
+
+  int get kcalLeft => (plan.calories - kcal).round();
+
+  TodaySnapshot withWater(int ml) => TodaySnapshot(
+        firstName: firstName,
+        plan: plan,
+        waterTargetMl: waterTargetMl,
+        kcal: kcal,
+        proteinG: proteinG,
+        carbsG: carbsG,
+        fatG: fatG,
+        sodiumMg: sodiumMg,
+        foodCount: foodCount,
+        waterMl: ml,
+      );
+}
+
+/// All database work for Today lives here, so the screen stays simple.
+class TodayRepository {
+  SupabaseClient get _db => Supabase.instance.client;
+
+  /// Start and end of *today* on the phone's clock, as UTC times for the database.
+  (String, String) _todayRange() {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final end = start.add(const Duration(days: 1));
+    return (start.toUtc().toIso8601String(), end.toUtc().toIso8601String());
+  }
+
+  /// "javeria.rjp@gmail.com" → "Javeria"
+  static String firstNameFromEmail(String? email) {
+    final local = (email ?? '').split('@').first;
+    final word = local.split(RegExp(r'[._\-+0-9]')).firstWhere(
+          (w) => w.isNotEmpty,
+          orElse: () => 'there',
+        );
+    return word[0].toUpperCase() + word.substring(1).toLowerCase();
+  }
+
+  static double _sum(List<Map<String, dynamic>> rows, String key) =>
+      rows.fold(0.0, (total, r) => total + ((r[key] as num?)?.toDouble() ?? 0));
+
+  Future<TodaySnapshot> load() async {
+    final user = _db.auth.currentUser!;
+    final (start, end) = _todayRange();
+
+    // Three requests at the same time (faster than one after another)
+    final results = await Future.wait<Object?>([
+      _db.from('profiles').select().eq('id', user.id).single(),
+      _db
+          .from('food_logs')
+          .select('kcal, protein_g, carbs_g, fat_g, sodium_mg')
+          .gte('eaten_at', start)
+          .lt('eaten_at', end),
+      _db.from('water_logs').select('ml').gte('logged_at', start).lt('logged_at', end),
+    ]);
+
+    final profile = OnboardingData.fromProfileRow(results[0] as Map<String, dynamic>);
+    final foods = (results[1] as List).cast<Map<String, dynamic>>();
+    final water = (results[2] as List).cast<Map<String, dynamic>>();
+
+    return TodaySnapshot(
+      firstName: firstNameFromEmail(user.email),
+      plan: computePlan(profile),
+      waterTargetMl: waterTargetMl(profile.sex),
+      kcal: _sum(foods, 'kcal'),
+      proteinG: _sum(foods, 'protein_g'),
+      carbsG: _sum(foods, 'carbs_g'),
+      fatG: _sum(foods, 'fat_g'),
+      sodiumMg: _sum(foods, 'sodium_mg'),
+      foodCount: foods.length,
+      waterMl: _sum(water, 'ml').round(),
+    );
+  }
+
+  Future<void> addWater(int ml) => _db.from('water_logs').insert({'ml': ml});
+}

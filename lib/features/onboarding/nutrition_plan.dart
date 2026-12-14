@@ -79,3 +79,7 @@ NutritionPlan computePlan(OnboardingData d) {
     satFatLimitG: (calories * satPct / 100 / 9).round(),
   );
 }
+
+/// Daily water from drinks, in ml. NASEM's adequate intake for TOTAL water is
+/// about 3.7 L (men) and 2.7 L (women); roughly 80% of that comes from drinks.
+int waterTargetMl(String sex) => sex == 'male' ? 3000 : 2200;

@@ -12,7 +12,9 @@ import '../features/onboarding/plan_screen.dart';
 import '../features/onboarding/privacy_screen.dart';
 import '../features/onboarding/your_day_screen.dart';
 import '../features/placeholder/coming_next_screen.dart';
+import '../features/shell/app_shell.dart';
 import '../features/start/start_screen.dart';
+import '../features/today/today_screen.dart';
 import '../features/welcome/welcome_screen.dart';
 
 /// Tells the router to re-check redirects whenever the user logs in or out.
@@ -59,12 +61,28 @@ final appRouter = GoRouter(
     GoRoute(path: '/onboarding/health', builder: (context, state) => const HealthScreen()),
     GoRoute(path: '/onboarding/privacy', builder: (context, state) => const PrivacyScreen()),
     GoRoute(path: '/onboarding/plan', builder: (context, state) => const PlanScreen()),
-    GoRoute(
-      path: '/today',
-      builder: (context, state) => const ComingNextScreen(
-        title: 'today',
-        message: 'Your plan is saved! The Today dashboard is our next build step.',
-      ),
+    // Main app: these four share the bottom menu.
+    ShellRoute(
+      builder: (context, state, child) =>
+          AppShell(location: state.matchedLocation, child: child),
+      routes: [
+        GoRoute(path: '/today', builder: (context, state) => const TodayScreen()),
+        GoRoute(
+          path: '/log',
+          builder: (context, state) => const ComingNextScreen(
+              title: 'log food', message: 'Search, scan and quick notes come in the next build step.'),
+        ),
+        GoRoute(
+          path: '/rhythm',
+          builder: (context, state) => const ComingNextScreen(
+              title: 'rhythm', message: 'Sleep, workouts, weight and cycle come soon.'),
+        ),
+        GoRoute(
+          path: '/coach',
+          builder: (context, state) => const ComingNextScreen(
+              title: 'coach', message: 'Your AI meal coach comes soon.'),
+        ),
+      ],
     ),
   ],
 );

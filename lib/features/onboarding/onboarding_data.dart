@@ -28,6 +28,21 @@ class OnboardingData {
   // Privacy
   bool aiOptIn = false;
 
+  /// Rebuilds the data from a saved `profiles` row (used by Today).
+  static OnboardingData fromProfileRow(Map<String, dynamic> row) {
+    final d = OnboardingData()
+      ..sex = row['sex'] as String? ?? 'female'
+      ..age = (row['age'] as num?)?.toInt()
+      ..heightCm = (row['height_cm'] as num?)?.toDouble()
+      ..weightKg = (row['weight_kg'] as num?)?.toDouble()
+      ..activity = row['activity'] as String? ?? 'light'
+      ..goal = row['goal'] as String? ?? 'maintain'
+      ..goalDetail = row['goal_detail'] as String? ?? 'eat_better'
+      ..cycleSync = row['cycle_sync'] as bool? ?? false;
+    d.conditions.addAll(((row['conditions'] as List?) ?? const []).cast<String>());
+    return d;
+  }
+
   static String _hhmm(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
