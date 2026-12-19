@@ -26,6 +26,7 @@ class _PlanScreenState extends State<PlanScreen> {
     setState(() => _saving = true);
     try {
       await client.from('profiles').upsert(onboarding.toProfileRow(userId));
+      onboarding.editing = false;
       if (mounted) context.go('/today');
     } catch (e) {
       if (mounted) {

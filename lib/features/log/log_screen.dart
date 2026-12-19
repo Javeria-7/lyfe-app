@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/theme.dart';
 import '../../widgets/gradient_button.dart';
@@ -80,16 +83,72 @@ class _LogScreenState extends State<LogScreen> {
     }
   }
 
-  Future<void> _createMyFood() async {
+  Future<void> _createMyFood({Map<String, dynamic>? fromLabel}) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: LyfeColors.surface,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => _MyFoodSheet(repo: _repo),
+      builder: (_) => _MyFoodSheet(repo: _repo, initial: fromLabel),
     );
     if (saved == true) _runSearch();
+  }
+
+  /// Photo of a nutrition label -> AI reads it -> pre-filled "my food" form.
+  Future<void> _scanLabel() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: LyfeColors.surface,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo of the label'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    final photo = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+    if (photo == null || !mounted) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    Map<String, dynamic>? label;
+    String? error;
+    try {
+      final bytes = await photo.readAsBytes();
+      final res = await Supabase.instance.client.functions.invoke('scan-label', body: {
+        'image_base64': base64Encode(bytes),
+        'mime': photo.mimeType ?? 'image/jpeg',
+      });
+      label = ((res.data as Map)['label'] as Map).cast<String, dynamic>();
+    } on FunctionException catch (e) {
+      final d = e.details;
+      error = d is Map && d['error'] is String ? d['error'] as String : "Couldn't read the label.";
+    } catch (_) {
+      error = "Couldn't read the label. Try again.";
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(); // close the spinner
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    await _createMyFood(fromLabel: label);
   }
 
   @override
@@ -150,6 +209,12 @@ class _LogScreenState extends State<LogScreen> {
                       icon: const Icon(Icons.edit_note_rounded, color: LyfeColors.lime),
                       label: const Text('quick note (AI)',
                           style: TextStyle(color: LyfeColors.lime, fontWeight: FontWeight.w700)),
+                    ),
+                    TextButton.icon(
+                      onPressed: _scanLabel,
+                      icon: const Icon(Icons.document_scanner_outlined, color: LyfeColors.lavender),
+                      label: const Text('scan a label',
+                          style: TextStyle(color: LyfeColors.lavender, fontWeight: FontWeight.w700)),
                     ),
                     TextButton.icon(
                       onPressed: _createMyFood,
@@ -391,9 +456,10 @@ class _ServingsSheetState extends State<_ServingsSheet> {
 
 /// Bottom sheet: save a food once (e.g. from a snack's label).
 class _MyFoodSheet extends StatefulWidget {
-  const _MyFoodSheet({required this.repo});
+  const _MyFoodSheet({required this.repo, this.initial});
 
   final LogRepository repo;
+  final Map<String, dynamic>? initial; // values read from a label photo
 
   @override
   State<_MyFoodSheet> createState() => _MyFoodSheetState();
@@ -413,6 +479,25 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    final l = widget.initial;
+    if (l == null) return;
+    String n(String k) {
+      final v = l[k];
+      return v is num ? (v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1)) : '';
+    }
+    _name.text = (l['name'] as String?) ?? '';
+    _serving.text = (l['serving_name'] as String?) ?? '1 serving';
+    _servingG.text = n('serving_g');
+    _kcal.text = n('kcal');
+    _protein.text = n('protein_g');
+    _carbs.text = n('carbs_g');
+    _fat.text = n('fat_g');
+    _sodium.text = n('sodium_mg');
+  }
+
+  @override
   void dispose() {
     for (final c in [_name, _serving, _servingG, _kcal, _protein, _carbs, _fat, _sodium]) {
       c.dispose();
@@ -421,6 +506,18 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
   }
 
   double? _num(TextEditingController c) => double.tryParse(c.text.trim());
+
+  /// e.g. "contains sucralose · caffeine 32 mg · sugar 12 g"
+  String _labelFlags() {
+    final l = widget.initial ?? const {};
+    final parts = <String>[
+      if (l['sweeteners'] is List && (l['sweeteners'] as List).isNotEmpty)
+        'contains ${(l['sweeteners'] as List).join(', ')}',
+      if (l['caffeine_mg'] is num) 'caffeine ${(l['caffeine_mg'] as num).round()} mg',
+      if (l['sugar_g'] is num) 'sugar ${(l['sugar_g'] as num).round()} g',
+    ];
+    return parts.join(' · ');
+  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -472,10 +569,18 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('create my food', style: lyfeDisplay(22)),
+                Text(widget.initial == null ? 'create my food' : 'label read ✓', style: lyfeDisplay(22)),
                 const SizedBox(height: 4),
-                const Text('Copy the numbers from the label, for ONE serving.',
-                    style: TextStyle(color: LyfeColors.muted)),
+                Text(
+                  widget.initial == null
+                      ? 'Copy the numbers from the label, for ONE serving.'
+                      : 'AI read this label. Check every number before saving.',
+                  style: const TextStyle(color: LyfeColors.muted),
+                ),
+                if (widget.initial != null && _labelFlags().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(_labelFlags(), style: const TextStyle(color: LyfeColors.lavender, fontSize: 13)),
+                ],
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _name,

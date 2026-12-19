@@ -70,6 +70,7 @@ class Food {
         'carbs_g': carbsG * servings,
         'fat_g': fatG * servings,
         'sodium_mg': sodiumMg * servings,
+        'tag': tag,
       };
 }
 

@@ -28,6 +28,44 @@ class OnboardingData {
   // Privacy
   bool aiOptIn = false;
 
+  /// true when the user opened onboarding from Settings to edit their profile
+  bool editing = false;
+
+  static TimeOfDay? _parseTime(Object? v) {
+    final parts = (v as String?)?.split(':');
+    if (parts == null || parts.length != 2) return null;
+    final h = int.tryParse(parts[0]), m = int.tryParse(parts[1]);
+    return h == null || m == null ? null : TimeOfDay(hour: h, minute: m);
+  }
+
+  /// Fill THIS object from a saved profile row (used by "edit profile").
+  void loadFrom(Map<String, dynamic> row) {
+    final d = OnboardingData.fromProfileRow(row);
+    sex = d.sex;
+    age = d.age;
+    heightCm = d.heightCm;
+    weightKg = d.weightKg;
+    activity = d.activity;
+    goal = d.goal;
+    goalDetail = d.goalDetail;
+    cycleSync = d.cycleSync;
+    conditions
+      ..clear()
+      ..addAll(d.conditions);
+    role = row['role'] as String?;
+    eatPlace = row['eat_place'] as String?;
+    budget = row['food_budget'] as String?;
+    wake = _parseTime(row['wake_time']) ?? wake;
+    sleep = _parseTime(row['sleep_time']) ?? sleep;
+    supplements
+      ..clear()
+      ..addAll(((row['supplements'] as List?) ?? const []).cast<String>());
+    avoidFoods
+      ..clear()
+      ..addAll(((row['avoid_foods'] as List?) ?? const []).cast<String>());
+    aiOptIn = row['ai_improve_opt_in'] as bool? ?? false;
+  }
+
   /// Rebuilds the data from a saved `profiles` row (used by Today).
   static OnboardingData fromProfileRow(Map<String, dynamic> row) {
     final d = OnboardingData()

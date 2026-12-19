@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../today/today_repository.dart';
@@ -43,10 +45,12 @@ class CoachRepository {
         'messages': history.map((m) => m.toJson()).toList(),
         'today': today,
         'now': now,
-      });
+      }).timeout(const Duration(seconds: 40));
       final data = res.data;
       if (data is Map && data['reply'] is String) return data['reply'] as String;
       throw const CoachException('No answer this time. Try again.');
+    } on TimeoutException {
+      throw const CoachException('The coach took too long. Check your internet and try again.');
     } on FunctionException catch (e) {
       final details = e.details;
       if (details is Map && details['error'] is String) {

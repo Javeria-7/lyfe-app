@@ -60,6 +60,7 @@ class ParsedItem {
         'carbs_g': carbsG,
         'fat_g': fatG,
         'sodium_mg': sodiumMg,
+        'tag': tag,
       };
 }
 

@@ -6,11 +6,18 @@ import '../../app/theme.dart';
 
 /// Big glowing ring: how much of today's calories are used.
 class CalorieRing extends StatelessWidget {
-  const CalorieRing({super.key, required this.eaten, required this.target, this.size = 170});
+  const CalorieRing({
+    super.key,
+    required this.eaten,
+    required this.target,
+    this.size = 170,
+    this.hideNumbers = false,
+  });
 
   final double eaten;
   final int target;
   final double size;
+  final bool hideNumbers; // show % instead of calories
 
   @override
   Widget build(BuildContext context) {
@@ -34,9 +41,15 @@ class CalorieRing extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('${left.abs()}', style: lyfeDisplay(40)),
+                  Text(hideNumbers ? '${(value * 100).round()}%' : '${left.abs()}',
+                      style: lyfeDisplay(40)),
                   const SizedBox(height: 4),
-                  Text(over ? 'kcal over' : 'kcal left today',
+                  Text(
+                      hideNumbers
+                          ? "of today's plan"
+                          : over
+                              ? 'kcal over'
+                              : 'kcal left today',
                       style: const TextStyle(fontSize: 13, color: LyfeColors.muted)),
                 ],
               ),
@@ -93,12 +106,14 @@ class MacroBar extends StatelessWidget {
     required this.value,
     required this.target,
     required this.color,
+    this.hideNumbers = false,
   });
 
   final String label;
   final double value;
   final int target;
   final Color color;
+  final bool hideNumbers;
 
   @override
   Widget build(BuildContext context) {
@@ -110,8 +125,9 @@ class MacroBar extends StatelessWidget {
           children: [
             Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             const Spacer(),
-            Text('${value.round()}/$target',
-                style: const TextStyle(fontSize: 12, color: LyfeColors.muted)),
+            if (!hideNumbers)
+              Text('${value.round()}/$target',
+                  style: const TextStyle(fontSize: 12, color: LyfeColors.muted)),
           ],
         ),
         const SizedBox(height: 6),

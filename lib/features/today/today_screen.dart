@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/theme.dart';
+import '../ramadan/ramadan_card.dart';
 import 'today_repository.dart';
 import 'today_widgets.dart';
 
@@ -67,6 +69,22 @@ class _TodayScreenState extends State<TodayScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
+              leading: const Icon(Icons.insights_rounded),
+              title: const Text('Weekly insights'),
+              onTap: () {
+                Navigator.pop(context);
+                this.context.go('/insights');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              onTap: () {
+                Navigator.pop(context);
+                this.context.go('/settings');
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.logout_rounded),
               title: const Text('Log out'),
               onTap: () {
@@ -103,20 +121,30 @@ class _TodayScreenState extends State<TodayScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else ...[
-              Center(child: CalorieRing(eaten: data.kcal, target: data.plan.calories)),
+              Center(
+                child: CalorieRing(
+                  eaten: data.kcal,
+                  target: data.plan.calories,
+                  hideNumbers: data.hideNumbers,
+                ),
+              ),
               const SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(child: MacroBar(label: 'protein', value: data.proteinG,
-                      target: data.plan.proteinG, color: LyfeColors.violet)),
+                      target: data.plan.proteinG, color: LyfeColors.violet, hideNumbers: data.hideNumbers)),
                   const SizedBox(width: 14),
                   Expanded(child: MacroBar(label: 'carbs', value: data.carbsG,
-                      target: data.plan.carbsG, color: LyfeColors.peach)),
+                      target: data.plan.carbsG, color: LyfeColors.peach, hideNumbers: data.hideNumbers)),
                   const SizedBox(width: 14),
                   Expanded(child: MacroBar(label: 'fat', value: data.fatG,
-                      target: data.plan.fatG, color: LyfeColors.mint)),
+                      target: data.plan.fatG, color: LyfeColors.mint, hideNumbers: data.hideNumbers)),
                 ],
               ),
+              if (data.ramadanMode) ...[
+                const SizedBox(height: 18),
+                RamadanCard(iftarTime: data.iftarTime, suhoorTime: data.suhoorTime),
+              ],
               const SizedBox(height: 18),
               WaterCard(
                 ml: data.waterMl,

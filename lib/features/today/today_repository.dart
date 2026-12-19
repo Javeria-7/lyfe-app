@@ -16,7 +16,15 @@ class TodaySnapshot {
     required this.sodiumMg,
     required this.foodCount,
     required this.waterMl,
+    this.hideNumbers = false,
+    this.ramadanMode = false,
+    this.iftarTime,
+    this.suhoorTime,
   });
+
+  final bool hideNumbers;
+  final bool ramadanMode;
+  final String? iftarTime, suhoorTime;
 
   final String firstName;
   final NutritionPlan plan;
@@ -38,6 +46,10 @@ class TodaySnapshot {
         sodiumMg: sodiumMg,
         foodCount: foodCount,
         waterMl: ml,
+        hideNumbers: hideNumbers,
+        ramadanMode: ramadanMode,
+        iftarTime: iftarTime,
+        suhoorTime: suhoorTime,
       );
 }
 
@@ -81,7 +93,8 @@ class TodayRepository {
       _db.from('water_logs').select('ml').gte('logged_at', start).lt('logged_at', end),
     ]);
 
-    final profile = OnboardingData.fromProfileRow(results[0] as Map<String, dynamic>);
+    final row = results[0] as Map<String, dynamic>;
+    final profile = OnboardingData.fromProfileRow(row);
     final foods = (results[1] as List).cast<Map<String, dynamic>>();
     final water = (results[2] as List).cast<Map<String, dynamic>>();
 
@@ -96,6 +109,10 @@ class TodayRepository {
       sodiumMg: _sum(foods, 'sodium_mg'),
       foodCount: foods.length,
       waterMl: _sum(water, 'ml').round(),
+      hideNumbers: row['hide_numbers'] as bool? ?? false,
+      ramadanMode: row['ramadan_mode'] as bool? ?? false,
+      iftarTime: row['iftar_time'] as String?,
+      suhoorTime: row['suhoor_time'] as String?,
     );
   }
 

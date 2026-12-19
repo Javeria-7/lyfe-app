@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../features/auth/auth_screen.dart';
 import '../features/coach/coach_screen.dart';
+import '../features/insights/insights_screen.dart';
 import '../features/log/log_screen.dart';
 import '../features/notes/quick_notes_screen.dart';
 import '../features/onboarding/basics_screen.dart';
@@ -14,7 +15,8 @@ import '../features/onboarding/health_screen.dart';
 import '../features/onboarding/plan_screen.dart';
 import '../features/onboarding/privacy_screen.dart';
 import '../features/onboarding/your_day_screen.dart';
-import '../features/placeholder/coming_next_screen.dart';
+import '../features/rhythm/rhythm_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/start/start_screen.dart';
 import '../features/today/today_screen.dart';
@@ -64,6 +66,8 @@ final appRouter = GoRouter(
     GoRoute(path: '/onboarding/health', builder: (context, state) => const HealthScreen()),
     GoRoute(path: '/onboarding/privacy', builder: (context, state) => const PrivacyScreen()),
     GoRoute(path: '/onboarding/plan', builder: (context, state) => const PlanScreen()),
+    GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
+    GoRoute(path: '/insights', builder: (context, state) => const InsightsScreen()),
     // Main app: these four share the bottom menu.
     ShellRoute(
       builder: (context, state, child) =>
@@ -72,11 +76,7 @@ final appRouter = GoRouter(
         GoRoute(path: '/today', builder: (context, state) => const TodayScreen()),
         GoRoute(path: '/log', builder: (context, state) => const LogScreen()),
         GoRoute(path: '/log/notes', builder: (context, state) => const QuickNotesScreen()),
-        GoRoute(
-          path: '/rhythm',
-          builder: (context, state) => const ComingNextScreen(
-              title: 'rhythm', message: 'Sleep, workouts, weight and cycle come soon.'),
-        ),
+        GoRoute(path: '/rhythm', builder: (context, state) => const RhythmScreen()),
         GoRoute(path: '/coach', builder: (context, state) => const CoachScreen()),
       ],
     ),

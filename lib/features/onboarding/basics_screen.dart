@@ -79,7 +79,9 @@ class _BasicsScreenState extends State<BasicsScreen> {
       subtitle: 'We use these to work out your calories, protein and vitamins.',
       buttonLabel: 'Continue',
       onNext: _next,
-      onBack: () => Supabase.instance.client.auth.signOut(),
+      onBack: () => onboarding.editing
+          ? context.go('/settings')
+          : Supabase.instance.client.auth.signOut(),
       children: [
         const SectionLabel('body (for the nutrition maths)'),
         PillChoices(
