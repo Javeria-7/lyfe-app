@@ -117,4 +117,20 @@ class TodayRepository {
   }
 
   Future<void> addWater(int ml) => _db.from('water_logs').insert({'ml': ml});
+
+  /// Undo: removes today's most recent water entry. Returns its ml (0 if none).
+  Future<int> removeLastWater() async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
+    final last = await _db
+        .from('water_logs')
+        .select('id, ml')
+        .gte('logged_at', start)
+        .order('logged_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (last == null) return 0;
+    await _db.from('water_logs').delete().eq('id', last['id'] as int);
+    return (last['ml'] as num).toInt();
+  }
 }

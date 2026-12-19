@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -7,26 +7,26 @@ import '../../app/theme.dart';
 /// Tonight's iftar plan, adjusted to where the user breaks the fast.
 List<(String time, String what)> ramadanPlan(String situation) => switch (situation) {
       'party' => const [
-          ('at the azaan', '2â€“3 dates and a glass of water'),
+          ('at the azaan', '2–3 dates and a glass of water'),
           ('light snack', 'skipped tonight: the spread comes fast at parties'),
           ('from the spread', 'half your plate grills and salad, pick 1 fried favourite'),
           ('before sleep', 'water, spread out, not all at once'),
           ('suhoor', 'eggs or yogurt with whole-wheat roti, and water'),
         ],
       'out' => const [
-          ('at the azaan', '2â€“3 dates and water (carry them with you)'),
+          ('at the azaan', '2–3 dates and water (carry them with you)'),
           ('ordering', 'tikka, grilled or daal options; share the fried starters'),
           ('drinks', 'water or lassi over cold drinks'),
           ('suhoor', 'eggs or yogurt with whole-wheat roti, and water'),
         ],
       'work' => const [
-          ('at the azaan', '2â€“3 dates and water at your desk'),
+          ('at the azaan', '2–3 dates and water at your desk'),
           ('on the way home', 'fruit or a small bowl of chana'),
           ('main meal', 'roti, salan or daal, salad, after a short gap'),
           ('suhoor', 'eggs or yogurt with whole-wheat roti, and water'),
         ],
       _ => const [
-          ('at the azaan', '2â€“3 dates and a glass of water'),
+          ('at the azaan', '2–3 dates and a glass of water'),
           ('light snack', 'soup or fruit chaat, then pray'),
           ('main meal', 'about an hour later: roti, salan or daal, salad'),
           ('before sleep', 'water, spread out, not all at once'),
@@ -75,7 +75,7 @@ class _RamadanCardState extends State<RamadanCard> {
     final now = DateTime.now();
     final iftar = DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
     final left = iftar.difference(now);
-    if (left.isNegative) return 'iftar time has passed Â· Ramadan Kareem';
+    if (left.isNegative) return 'iftar time has passed · Ramadan Kareem';
     return 'iftar in ${left.inHours}h ${left.inMinutes % 60}m';
   }
 
@@ -163,4 +163,3 @@ class _RamadanCardState extends State<RamadanCard> {
     );
   }
 }
-

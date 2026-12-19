@@ -26,6 +26,8 @@ const SCHEMA = {
     protein_g: { type: "NUMBER" },
     carbs_g: { type: "NUMBER" },
     sugar_g: { type: "NUMBER" },
+    fiber_g: { type: "NUMBER" },
+    sat_fat_g: { type: "NUMBER" },
     fat_g: { type: "NUMBER" },
     sodium_mg: { type: "NUMBER" },
     caffeine_mg: { type: "NUMBER" },
@@ -34,8 +36,24 @@ const SCHEMA = {
   required: ["readable"],
 };
 
+// Google's free models get busy (503/429). Retry, then try a lighter backup model.
+async function geminiFetch(url: string, init: RequestInit): Promise<Response> {
+  const backup = Deno.env.get("GEMINI_FALLBACK_MODEL") ?? "gemini-flash-lite-latest";
+  const urls = [url, url.replace(/models\/[^:]+:/, `models/${backup}:`)];
+  const tries = urls.flatMap((u) => [u, u]);
+  let res!: Response;
+  for (let i = 0; i < tries.length; i++) {
+    res = await fetch(tries[i], init);
+    if (res.status !== 503 && res.status !== 429) return res;
+    if (i === tries.length - 1) return res; // give up: caller reports "busy"
+    console.error("Gemini busy", res.status, await res.text());
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return res;
+}
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": req.headers.get("Access-Control-Request-Headers") ?? cors["Access-Control-Allow-Headers"] } });
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
@@ -54,7 +72,7 @@ Deno.serve(async (req) => {
     if (!key) return json({ error: "Missing GEMINI_API_KEY." }, 500);
     const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({

@@ -42,7 +42,7 @@ Safety:
 type Msg = { role: string; text: string };
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": req.headers.get("Access-Control-Request-Headers") ?? cors["Access-Control-Allow-Headers"] } });
 
   try {
     // 1. Who is asking? (uses the user's own login token)
@@ -80,24 +80,36 @@ Deno.serve(async (req) => {
     if (!key) return json({ error: "The coach isn't set up yet (missing GEMINI_API_KEY)." }, 500);
     const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: `${SYSTEM}\n\n${context}` }] },
-          contents: messages.map((m) => ({
-            role: m.role === "coach" ? "model" : "user",
-            parts: [{ text: m.text }],
-          })),
-          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
-        }),
-      },
-    );
+    // Google's free models get busy (503/429). Retry, then try a lighter backup model.
+    const payload = JSON.stringify({
+      systemInstruction: { parts: [{ text: `${SYSTEM}\n\n${context}` }] },
+      contents: messages.map((m) => ({
+        role: m.role === "coach" ? "model" : "user",
+        parts: [{ text: m.text }],
+      })),
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
+    });
+    const models = [model, Deno.env.get("GEMINI_FALLBACK_MODEL") ?? "gemini-flash-lite-latest"];
+    let res: Response | null = null;
+    let lastError = "";
+    for (const m of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: payload,
+        });
+        if (res.ok) break;
+        lastError = `${m} ${res.status} ${await res.text()}`;
+        if (res.status !== 503 && res.status !== 429) break;
+        console.error("Gemini busy", lastError);
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      }
+      if (res!.ok) break;
+    }
 
-    if (!res.ok) {
-      console.error("Gemini error", res.status, await res.text());
+    if (!res || !res.ok) {
+      console.error("Gemini error", lastError);
       return json({ error: "The coach is busy right now. Try again in a minute." }, 502);
     }
     const data = await res.json();

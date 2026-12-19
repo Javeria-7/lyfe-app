@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../app/theme.dart';
 import '../ramadan/ramadan_card.dart';
 import 'today_repository.dart';
+import 'eighty_twenty_card.dart';
 import 'today_widgets.dart';
+import '../../widgets/announcement_banner.dart';
 
 /// Screen 8 · Today: calories left, macros, sodium and water.
 class TodayScreen extends StatefulWidget {
@@ -39,24 +41,59 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
-  Future<void> _addWater() async {
+  Future<void> _addWater([int ml = WaterCard.glassMl]) async {
     final data = _data;
-    if (data == null) return;
+    if (data == null || _addingWater) return;
     // Show it straight away (feels instant), then save in the background.
     setState(() {
       _addingWater = true;
-      _data = data.withWater(data.waterMl + WaterCard.glassMl);
+      _data = data.withWater(data.waterMl + ml);
     });
     try {
-      await _repo.addWater(WaterCard.glassMl);
+      await _repo.addWater(ml);
     } catch (_) {
       if (mounted) {
         setState(() => _data = data); // undo
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Couldn't save that glass. Try again.")));
+            const SnackBar(content: Text("Couldn't save that. Try again.")));
       }
     } finally {
       if (mounted) setState(() => _addingWater = false);
+    }
+  }
+
+  Future<void> _undoWater() async {
+    final data = _data;
+    if (data == null) return;
+    try {
+      final removed = await _repo.removeLastWater();
+      if (!mounted) return;
+      setState(() => _data = data.withWater((data.waterMl - removed).clamp(0, 100000)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(removed == 0 ? 'No water logged today yet.' : 'Removed $removed ml.')));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text("Couldn't undo. Try again.")));
+      }
+    }
+  }
+
+  /// Exact amounts: bottle sizes, any ml, or undo the last one.
+  Future<void> _openWater() async {
+    final result = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: LyfeColors.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => const _WaterSheet(),
+    );
+    if (result == null) return;
+    if (result == -1) {
+      await _undoWater();
+    } else {
+      await _addWater(result);
     }
   }
 
@@ -109,6 +146,7 @@ class _TodayScreenState extends State<TodayScreen> {
           children: [
             _Header(name: data?.firstName, onMenu: _openMenu),
             const SizedBox(height: 18),
+            const AnnouncementBanner(),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 60),
@@ -141,6 +179,31 @@ class _TodayScreenState extends State<TodayScreen> {
                       target: data.plan.fatG, color: LyfeColors.mint, hideNumbers: data.hideNumbers)),
                 ],
               ),
+              const SizedBox(height: 14),
+              Material(
+                color: LyfeColors.field,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => context.go('/nutrients'),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Text('🍊🩸🦴', style: TextStyle(fontSize: 16)),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text('vitamins, minerals, sugar & more',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: LyfeColors.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              EightyTwentyCard(dailyCalories: data.plan.calories),
               if (data.ramadanMode) ...[
                 const SizedBox(height: 18),
                 RamadanCard(iftarTime: data.iftarTime, suhoorTime: data.suhoorTime),
@@ -149,7 +212,8 @@ class _TodayScreenState extends State<TodayScreen> {
               WaterCard(
                 ml: data.waterMl,
                 targetMl: data.waterTargetMl,
-                onAdd: _addWater,
+                onAdd: () => _addWater(),
+                onOpen: _openWater,
                 busy: _addingWater,
               ),
               const SizedBox(height: 12),
@@ -249,6 +313,102 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bottom sheet for water: quick sizes, exact ml, undo. Returns ml, or -1 for undo.
+class _WaterSheet extends StatefulWidget {
+  const _WaterSheet();
+
+  @override
+  State<_WaterSheet> createState() => _WaterSheetState();
+}
+
+class _WaterSheetState extends State<_WaterSheet> {
+  static const _sizes = [
+    (100, 'sip · 100'),
+    (200, 'cup · 200'),
+    (250, 'glass · 250'),
+    (330, 'can · 330'),
+    (500, 'bottle · 500'),
+    (750, 'big bottle · 750'),
+    (1000, '1 litre'),
+    (1500, '1.5 litre'),
+  ];
+  final _ml = TextEditingController();
+
+  @override
+  void dispose() {
+    _ml.dispose();
+    super.dispose();
+  }
+
+  void _addTyped() {
+    final v = int.tryParse(_ml.text.trim());
+    if (v == null || v <= 0 || v > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Type between 1 and 2000 ml.')));
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('add water', style: lyfeDisplay(22)),
+          const SizedBox(height: 4),
+          const Text('tap a size, or type the exact ml', style: TextStyle(color: LyfeColors.muted)),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (ml, label) in _sizes)
+                ActionChip(
+                  label: Text(label),
+                  avatar: const Icon(Icons.water_drop_outlined, size: 16, color: LyfeColors.cyan),
+                  backgroundColor: LyfeColors.field,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  onPressed: () => Navigator.pop(context, ml),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _ml,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(hintText: 'exact amount', suffixText: 'ml'),
+                  onSubmitted: (_) => _addTyped(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: _addTyped,
+                style: FilledButton.styleFrom(
+                    backgroundColor: LyfeColors.cyan, foregroundColor: LyfeColors.bgDeep),
+                child: const Text('add'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, -1),
+            icon: const Icon(Icons.undo_rounded, size: 18),
+            label: const Text('undo last water'),
+          ),
+        ],
+      ),
     );
   }
 }

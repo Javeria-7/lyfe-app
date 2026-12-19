@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/theme.dart';
 import '../../widgets/step_progress.dart';
+import '../admin/admin_repository.dart';
+import '../feedback/feedback_sheet.dart';
 import '../onboarding/onboarding_data.dart';
 import '../onboarding/onboarding_widgets.dart';
 
@@ -18,11 +20,15 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   SupabaseClient get _db => Supabase.instance.client;
   Map<String, dynamic>? _profile;
+  bool _isAdmin = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    AdminRepository().isAdmin().then((ok) {
+      if (mounted) setState(() => _isAdmin = ok);
+    });
   }
 
   Future<void> _load() async {
@@ -182,6 +188,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: p['cycle_sync'] as bool? ?? false,
                       onChanged: (v) => _set('cycle_sync', v),
                     ),
+                  ],
+                  _section('help'),
+                  _tile('Send feedback', 'something broken or missing? tell us',
+                      onTap: () => showFeedbackSheet(context)),
+                  if (_isAdmin) ...[
+                    const SizedBox(height: 8),
+                    _tile('Owner panel', 'users, foods, feedback, announcements',
+                        onTap: () => context.go('/admin'), color: LyfeColors.lime),
                   ],
                   _section('privacy'),
                   SwitchCard(

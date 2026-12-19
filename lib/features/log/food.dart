@@ -1,3 +1,5 @@
+import '../nutrients/nutrients.dart';
+
 /// One food the user can log: either from the shared list or their own.
 class Food {
   const Food({
@@ -12,6 +14,7 @@ class Food {
     this.servingG,
     this.tag,
     this.isMine = false,
+    this.micros = const {},
   });
 
   final String id; // 'egg_boiled' or 'my:12'
@@ -22,6 +25,13 @@ class Food {
   final double kcal, proteinG, carbsG, fatG, sodiumMg;
   final String? tag; // nourishing | balanced | treat
   final bool isMine;
+  // sugar, fiber, iron, calcium... for ONE serving (missing = unknown)
+  final Map<String, double> micros;
+
+  static Map<String, double> _micros(Map<String, dynamic> r, double factor) => {
+        for (final k in nutrientKeys)
+          if (k != 'sodium_mg' && r[k] is num) k: (r[k] as num).toDouble() * factor,
+      };
 
   static double _n(Object? v) => (v as num?)?.toDouble() ?? 0;
 
@@ -40,6 +50,7 @@ class Food {
       fatG: _n(r['fat_g']) * f,
       sodiumMg: _n(r['sodium_mg']) * f,
       tag: r['tag'] as String?,
+      micros: _micros(r, f),
     );
   }
 
@@ -56,6 +67,7 @@ class Food {
         sodiumMg: _n(r['sodium_mg']),
         tag: r['tag'] as String?,
         isMine: true,
+        micros: _micros(r, 1),
       );
 
   /// The row saved in `food_logs` for [servings] servings of this food.
@@ -71,6 +83,7 @@ class Food {
         'fat_g': fatG * servings,
         'sodium_mg': sodiumMg * servings,
         'tag': tag,
+        for (final e in micros.entries) e.key: e.value * servings,
       };
 }
 

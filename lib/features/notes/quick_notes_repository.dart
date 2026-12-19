@@ -26,6 +26,7 @@ class ParsedItem {
     this.fatG,
     this.sodiumMg,
     this.tag,
+    this.extras = const {},
   });
 
   final String name;
@@ -33,6 +34,7 @@ class ParsedItem {
   double kcal; // the user can correct this
   final double? grams, proteinG, carbsG, fatG, sodiumMg;
   final String? tag;
+  final Map<String, double> extras; // sugar_g, fiber_g, sat_fat_g, caffeine_mg
   bool selected = true;
 
   static double? _n(Object? v) => (v as num?)?.toDouble();
@@ -47,6 +49,10 @@ class ParsedItem {
         fatG: _n(j['fat_g']),
         sodiumMg: _n(j['sodium_mg']),
         tag: j['tag'] as String?,
+        extras: {
+          for (final k in const ['sugar_g', 'fiber_g', 'sat_fat_g', 'caffeine_mg'])
+            if (j[k] is num) k: (j[k] as num).toDouble(),
+        },
       );
 
   Map<String, dynamic> toLogRow(String meal) => {
@@ -61,6 +67,7 @@ class ParsedItem {
         'fat_g': fatG,
         'sodium_mg': sodiumMg,
         'tag': tag,
+        ...extras,
       };
 }
 
@@ -80,10 +87,14 @@ class QuickNotesRepository {
 
   Future<void> delete(int id) => _db.from('quick_notes').delete().eq('id', id);
 
-  /// Ask the AI to turn the note into food items.
-  Future<List<ParsedItem>> tidy(String text) async {
+  /// Ask the AI to turn the note (and/or a meal photo) into food items.
+  Future<List<ParsedItem>> tidy(String text, {String? imageBase64, String? mime}) async {
     try {
-      final res = await _db.functions.invoke('quick-log', body: {'text': text});
+      final res = await _db.functions.invoke('quick-log', body: {
+        'text': text,
+        if (imageBase64 != null) 'image_base64': imageBase64,
+        if (mime != null) 'mime': mime,
+      });
       final data = res.data;
       if (data is Map && data['items'] is List) {
         return (data['items'] as List)

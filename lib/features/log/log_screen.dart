@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,8 +11,9 @@ import '../../app/theme.dart';
 import '../../widgets/gradient_button.dart';
 import 'food.dart';
 import 'log_repository.dart';
+import '../nutrients/limit_check.dart';
 
-/// Screen 9 · Add food: pick a meal, search, tap +, choose servings, done.
+/// Screen 9 Â· Add food: pick a meal, search, tap +, choose servings, done.
 class LogScreen extends StatefulWidget {
   const LogScreen({super.key});
 
@@ -77,9 +78,10 @@ class _LogScreenState extends State<LogScreen> {
     );
     if (logged == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${food.name} added to $_meal ✓'),
+        content: Text('${food.name} added to $_meal âœ“'),
         action: SnackBarAction(label: 'See today', onPressed: () => context.go('/today')),
       ));
+      checkLimitsAfterLog(context);
     }
   }
 
@@ -169,7 +171,7 @@ class _LogScreenState extends State<LogScreen> {
                   onChanged: _onTyped,
                   textInputAction: TextInputAction.search,
                   decoration: const InputDecoration(
-                    hintText: 'search roti, daal, egg…',
+                    hintText: 'search roti, daal, eggâ€¦',
                     prefixIcon: Icon(Icons.search_rounded, color: LyfeColors.muted),
                   ),
                 ),
@@ -206,8 +208,8 @@ class _LogScreenState extends State<LogScreen> {
                   children: [
                     TextButton.icon(
                       onPressed: () => context.go('/log/notes'),
-                      icon: const Icon(Icons.edit_note_rounded, color: LyfeColors.lime),
-                      label: const Text('quick note (AI)',
+                      icon: const Icon(Icons.photo_camera_outlined, color: LyfeColors.lime),
+                      label: const Text('ate out? photo / describe / guess',
                           style: TextStyle(color: LyfeColors.lime, fontWeight: FontWeight.w700)),
                     ),
                     TextButton.icon(
@@ -289,7 +291,7 @@ class _FoodTile extends StatelessWidget {
                   children: [
                     Text(food.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text('${food.servingName} · ${food.kcal.round()} kcal${food.isMine ? ' · mine' : ''}',
+                    Text('${food.servingName} Â· ${food.kcal.round()} kcal${food.isMine ? ' Â· mine' : ''}',
                         style: const TextStyle(fontSize: 12, color: LyfeColors.muted)),
                   ],
                 ),
@@ -325,6 +327,10 @@ class _ServingsSheet extends StatefulWidget {
 
 class _ServingsSheetState extends State<_ServingsSheet> {
   double _servings = 1;
+  // Drinks are logged in ml (for water-like drinks 1 ml â‰ˆ 1 g).
+  late final bool _isDrink = RegExp(r'glass|can|bottle|\bml\b|drink|chai|tea|coffee|lassi|juice',
+          caseSensitive: false)
+      .hasMatch('${widget.food.servingName} ${widget.food.name}');
   bool _saving = false;
   bool _byGrams = false;
   late final _grams = TextEditingController(
@@ -390,9 +396,9 @@ class _ServingsSheetState extends State<_ServingsSheet> {
             const SizedBox(height: 18),
             if (f.servingG != null) ...[
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('servings')),
-                  ButtonSegment(value: true, label: Text('grams')),
+                segments: [
+                  const ButtonSegment(value: false, label: Text('servings')),
+                  ButtonSegment(value: true, label: Text(_isDrink ? 'ml' : 'grams')),
                 ],
                 selected: {_byGrams},
                 showSelectedIcon: false,
@@ -414,7 +420,9 @@ class _ServingsSheetState extends State<_ServingsSheet> {
                 onChanged: _onGrams,
                 textAlign: TextAlign.center,
                 style: lyfeDisplay(24),
-                decoration: const InputDecoration(labelText: 'how many grams?', suffixText: 'g'),
+                decoration: InputDecoration(
+                    labelText: _isDrink ? 'how many ml?' : 'how many grams?',
+                    suffixText: _isDrink ? 'ml' : 'g'),
               )
             else
               Row(
@@ -426,7 +434,7 @@ class _ServingsSheetState extends State<_ServingsSheet> {
                   icon: const Icon(Icons.remove_rounded),
                 ),
                 const SizedBox(width: 18),
-                Text('$_amount × ${f.servingName}', style: lyfeDisplay(20)),
+                Text('$_amount Ã— ${f.servingName}', style: lyfeDisplay(20)),
                 const SizedBox(width: 18),
                 IconButton.filledTonal(
                   tooltip: 'More',
@@ -475,6 +483,10 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
   final _carbs = TextEditingController();
   final _fat = TextEditingController();
   final _sodium = TextEditingController();
+  final _sugar = TextEditingController();
+  final _fiber = TextEditingController();
+  final _satFat = TextEditingController();
+  final _caffeine = TextEditingController();
   String _tag = 'treat';
   bool _saving = false;
 
@@ -495,11 +507,16 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
     _carbs.text = n('carbs_g');
     _fat.text = n('fat_g');
     _sodium.text = n('sodium_mg');
+    _sugar.text = n('sugar_g');
+    _fiber.text = n('fiber_g');
+    _satFat.text = n('sat_fat_g');
+    _caffeine.text = n('caffeine_mg');
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _serving, _servingG, _kcal, _protein, _carbs, _fat, _sodium]) {
+    for (final c in [_name, _serving, _servingG, _kcal, _protein, _carbs, _fat, _sodium,
+        _sugar, _fiber, _satFat, _caffeine]) {
       c.dispose();
     }
     super.dispose();
@@ -507,7 +524,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
 
   double? _num(TextEditingController c) => double.tryParse(c.text.trim());
 
-  /// e.g. "contains sucralose · caffeine 32 mg · sugar 12 g"
+  /// e.g. "contains sucralose Â· caffeine 32 mg Â· sugar 12 g"
   String _labelFlags() {
     final l = widget.initial ?? const {};
     final parts = <String>[
@@ -516,7 +533,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
       if (l['caffeine_mg'] is num) 'caffeine ${(l['caffeine_mg'] as num).round()} mg',
       if (l['sugar_g'] is num) 'sugar ${(l['sugar_g'] as num).round()} g',
     ];
-    return parts.join(' · ');
+    return parts.join(' Â· ');
   }
 
   Future<void> _save() async {
@@ -533,6 +550,12 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
         fatG: _num(_fat),
         sodiumMg: _num(_sodium),
         tag: _tag,
+        extras: {
+          'sugar_g': _num(_sugar),
+          'fiber_g': _num(_fiber),
+          'sat_fat_g': _num(_satFat),
+          'caffeine_mg': _num(_caffeine),
+        },
       );
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
@@ -569,7 +592,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(widget.initial == null ? 'create my food' : 'label read ✓', style: lyfeDisplay(22)),
+                Text(widget.initial == null ? 'create my food' : 'label read âœ“', style: lyfeDisplay(22)),
                 const SizedBox(height: 4),
                 Text(
                   widget.initial == null
@@ -593,7 +616,7 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
                     flex: 3,
                     child: TextFormField(
                       controller: _serving,
-                      decoration: const InputDecoration(labelText: 'one serving is… (1 pack)'),
+                      decoration: const InputDecoration(labelText: 'one serving isâ€¦ (1 pack)'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -621,6 +644,18 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
                   const SizedBox(width: 10),
                   _numField('fat g', _fat),
                 ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  _numField('sugar g', _sugar),
+                  const SizedBox(width: 10),
+                  _numField('fiber g', _fiber),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  _numField('sat. fat g', _satFat),
+                  const SizedBox(width: 10),
+                  _numField('caffeine mg', _caffeine),
+                ]),
                 const SizedBox(height: 14),
                 SegmentedButton<String>(
                   segments: const [
@@ -642,3 +677,4 @@ class _MyFoodSheetState extends State<_MyFoodSheet> {
     );
   }
 }
+

@@ -195,12 +195,14 @@ class WaterCard extends StatelessWidget {
     required this.ml,
     required this.targetMl,
     required this.onAdd,
+    this.onOpen,
     this.busy = false,
   });
 
   final int ml;
   final int targetMl;
-  final VoidCallback onAdd;
+  final VoidCallback onAdd; // + button: one 250 ml glass
+  final VoidCallback? onOpen; // tap the card: exact ml, bottle sizes, undo
   final bool busy;
 
   static const glassMl = 250;
@@ -211,10 +213,14 @@ class WaterCard extends StatelessWidget {
     final targetGlasses = (targetMl / glassMl).round();
     final p = targetMl <= 0 ? 0.0 : (ml / targetMl).clamp(0.0, 1.0);
 
-    return Container(
+    return Material(
+      color: const Color(0xFF13282B),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onOpen,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      decoration: BoxDecoration(
-          color: const Color(0xFF13282B), borderRadius: BorderRadius.circular(20)),
       child: Row(
         children: [
           const Icon(Icons.water_drop_outlined, color: LyfeColors.cyan),
@@ -227,8 +233,8 @@ class WaterCard extends StatelessWidget {
                   children: [
                     const Text('water', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                     const Spacer(),
-                    Text('$glasses of $targetGlasses glasses',
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF9DF0F5))),
+                    Text('$ml / $targetMl ml · $glasses of $targetGlasses glasses',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF9DF0F5))),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -260,6 +266,8 @@ class WaterCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

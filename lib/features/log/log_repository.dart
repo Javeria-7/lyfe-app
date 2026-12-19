@@ -37,6 +37,7 @@ class LogRepository {
     double? fatG,
     double? sodiumMg,
     String? tag,
+    Map<String, double?> extras = const {}, // sugar_g, fiber_g, sat_fat_g, caffeine_mg...
   }) =>
       _db.from('my_foods').insert({
         'name': name,
@@ -48,5 +49,7 @@ class LogRepository {
         'fat_g': fatG,
         'sodium_mg': sodiumMg,
         'tag': tag,
+        for (final e in extras.entries)
+          if (e.value != null) e.key: e.value,
       });
 }

@@ -23,7 +23,7 @@ void main() {
         body: WaterCard(ml: 1250, targetMl: 2500, onAdd: () => added++),
       ),
     ));
-    expect(find.text('5 of 10 glasses'), findsOneWidget);
+    expect(find.text('1250 / 2500 ml · 5 of 10 glasses'), findsOneWidget);
     await tester.tap(find.byTooltip('Add a glass of water'));
     expect(added, 1);
   });
