@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -79,10 +80,31 @@ class _AuthScreenState extends State<AuthScreen> {
     return message;
   }
 
-  void _googleSoon() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Google sign-in is coming soon. Use email for now.')),
-    );
+  bool _googleBusy = false;
+
+  /// Sends the user to Google, then back to Lyfe already logged in.
+  /// The router notices the new session and opens the app by itself.
+  Future<void> _google() async {
+    setState(() => _googleBusy = true);
+    try {
+      await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        // come back to the same site we're on (localhost while testing, Netlify when live)
+        redirectTo: kIsWeb ? Uri.base.origin : null,
+      );
+    } on AuthException catch (e) {
+      final msg = e.message.toLowerCase().contains('not enabled')
+          ? "Google sign-in isn't switched on yet. Use email for now."
+          : "Couldn't open Google. Try again or use email.";
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Couldn't open Google. Check your internet.")));
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
   }
 
   @override
@@ -112,9 +134,9 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 28),
               OutlinedButton.icon(
-                onPressed: _googleSoon,
+                onPressed: _googleBusy ? null : _google,
                 icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
-                label: const Text('Continue with Google'),
+                label: Text(_googleBusy ? 'Opening Google…' : 'Continue with Google'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(56),
                   foregroundColor: LyfeColors.text,

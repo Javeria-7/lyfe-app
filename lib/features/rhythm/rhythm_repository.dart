@@ -112,11 +112,13 @@ class RhythmRepository {
 
   Future<void> addWorkout({
     required String kind,
+    String? place,
     int? durationMin,
     List<Exercise> exercises = const [],
   }) =>
       _db.from('workout_logs').insert({
         'kind': kind,
+        if (place != null) 'place': place,
         'duration_min': durationMin,
         'exercises': exercises
             .where((e) => e.name.trim().isNotEmpty)

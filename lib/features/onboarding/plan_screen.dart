@@ -69,11 +69,8 @@ class _PlanScreenState extends State<PlanScreen> {
       return const Scaffold();
     }
     final plan = computePlan(onboarding);
-    final goalText = switch (onboarding.goal) {
-      'lose' => 'calories a day to lose fat gently',
-      'gain' => 'calories a day to build muscle',
-      _ => 'calories a day to stay balanced',
-    };
+    final goalText = 'calories a day · ${goalModes[plan.mode]!.label}\n'
+        '${macroStyles[plan.style]!.label} · ${plan.carbsPct}% carbs · ${plan.proteinPct}% protein · ${plan.fatPct}% fat';
 
     return Scaffold(
       body: SafeArea(
@@ -137,7 +134,7 @@ class _PlanScreenState extends State<PlanScreen> {
             const SizedBox(height: 28),
             GradientButton(label: 'Start my day', loading: _saving, onPressed: _save),
             const SizedBox(height: 10),
-            const Text('Based on WHO and NIH reference values. Adjust anytime.',
+            const Text('Based on WHO, NIH and sports-nutrition research. Change it anytime in Today → ··· → My goals & macros.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: LyfeColors.muted)),
           ],

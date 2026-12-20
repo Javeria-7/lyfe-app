@@ -114,6 +114,22 @@ class _TodayScreenState extends State<TodayScreen> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.tune_rounded),
+              title: const Text('My goals & macros'),
+              onTap: () {
+                Navigator.pop(context);
+                this.context.go('/goals');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.local_fire_department_outlined),
+              title: const Text('My maintenance'),
+              onTap: () {
+                Navigator.pop(context);
+                this.context.go('/maintenance');
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Settings'),
               onTap: () {
@@ -193,7 +209,30 @@ class _TodayScreenState extends State<TodayScreen> {
                         Text('🍊🩸🦴', style: TextStyle(fontSize: 16)),
                         SizedBox(width: 10),
                         Expanded(
-                          child: Text('vitamins, minerals, sugar & more',
+                          child: Text('vitamins, minerals & my focus (skin, hair…)',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: LyfeColors.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: LyfeColors.field,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => context.go('/focus'),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    child: Row(
+                      children: [
+                        Text('✨💇💪', style: TextStyle(fontSize: 16)),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text('my focus: skin, hair, muscle, bloating…',
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                         ),
                         Icon(Icons.chevron_right_rounded, color: LyfeColors.muted),

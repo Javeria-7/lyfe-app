@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/theme.dart';
+import 'nutrition_plan.dart';
 import 'onboarding_data.dart';
 import 'onboarding_widgets.dart';
 
@@ -23,15 +24,6 @@ class _BasicsScreenState extends State<BasicsScreen> {
       TextEditingController(text: onboarding.weightKg?.toStringAsFixed(0) ?? '');
 
   // what the user sees → (engine goal, detail)
-  static const _goals = {
-    'lose_fat': 'lose',
-    'build_muscle': 'gain',
-    'get_toned': 'maintain',
-    'eat_better': 'maintain',
-    'more_energy': 'maintain',
-    'stay': 'maintain',
-  };
-
   @override
   void dispose() {
     _age.dispose();
@@ -114,23 +106,40 @@ class _BasicsScreenState extends State<BasicsScreen> {
           selectedColor: LyfeColors.cyan,
         ),
         const SizedBox(height: 18),
-        const SectionLabel('your main goal'),
+        const SectionLabel('your goals (pick one or more)'),
         PillChoices(
-          options: const [
-            ('lose_fat', 'lose fat'),
-            ('build_muscle', 'build muscle'),
-            ('get_toned', 'get toned'),
-            ('eat_better', 'eat better'),
-            ('more_energy', 'more energy'),
-            ('stay', 'stay as I am'),
-          ],
-          isSelected: (v) => onboarding.goalDetail == v,
+          options: goalChoices,
+          isSelected: (v) => onboarding.allGoals.contains(v),
           onTap: (v) => setState(() {
-            onboarding.goalDetail = v;
-            onboarding.goal = _goals[v]!;
+            final g = {...onboarding.allGoals};
+            if (g.contains(v)) {
+              if (g.length > 1) g.remove(v);
+            } else {
+              // "stay as I am" doesn't mix with change goals
+              if (v == 'stay') g.clear();
+              g.remove('stay');
+              g.add(v);
+            }
+            onboarding.goals
+              ..clear()
+              ..addAll(g);
+            onboarding.goalDetail = g.first;
+            onboarding.goal = switch (resolveMode(g)) {
+              'cut' => 'lose',
+              'lean_bulk' || 'gain' => 'gain',
+              _ => 'maintain',
+            };
           }),
           selectedColor: LyfeColors.lime,
         ),
+        if (onboarding.allGoals.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Your plan: ${goalModes[resolveMode(onboarding.allGoals)]!.label}',
+              style: const TextStyle(fontSize: 12, color: LyfeColors.lime),
+            ),
+          ),
       ],
     );
   }

@@ -9,10 +9,17 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const PROMPT = `Read this food package's nutrition label.
+const PROMPT = `Read this food package (nutrition label, front of pack or both).
 Return the values for ONE serving as printed (if only per-100g is printed, use 100 g as the serving).
-Use the product name from the pack if visible. List any sweeteners named in the ingredients
-(e.g. sucralose, aspartame, stevia, acesulfame K) and caffeine in mg if printed.
+Use the brand + product name from the pack if visible (e.g. "Peek Freans Marie").
+Also read, only if printed:
+- pieces_per_serving: how many pieces (biscuits, rusks, slices, sweets) are in ONE serving,
+- servings_per_pack: servings per pack/container,
+- pieces_per_pack: pieces in the whole pack,
+- pack_weight_g: net weight of the whole pack in grams,
+- barcode: the digits under the barcode, if visible.
+List any sweeteners named in the ingredients (e.g. sucralose, aspartame, stevia, acesulfame K)
+and caffeine in mg if printed.
 If the label is not readable, set readable to false. Never guess numbers that aren't printed: leave them out.`;
 
 const SCHEMA = {
@@ -32,6 +39,11 @@ const SCHEMA = {
     sodium_mg: { type: "NUMBER" },
     caffeine_mg: { type: "NUMBER" },
     sweeteners: { type: "ARRAY", items: { type: "STRING" } },
+    pieces_per_serving: { type: "NUMBER" },
+    servings_per_pack: { type: "NUMBER" },
+    pieces_per_pack: { type: "NUMBER" },
+    pack_weight_g: { type: "NUMBER" },
+    barcode: { type: "STRING" },
   },
   required: ["readable"],
 };

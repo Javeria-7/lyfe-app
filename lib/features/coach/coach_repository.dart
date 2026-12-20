@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../rhythm/checkin.dart';
 import '../today/today_repository.dart';
 
 class ChatMessage {
@@ -29,6 +30,23 @@ class CoachRepository {
         'sodium_limit_mg': t.plan.sodiumLimitMg,
         'water_glasses': t.waterMl ~/ 250,
         'meals_logged': t.foodCount,
+        ...await _checkinContext(),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Steps, sleep, mood, energy and stress (helps with cravings and portions).
+  Future<Map<String, Object?>> _checkinContext() async {
+    try {
+      final c = (await CheckinRepository().load()).today;
+      return {
+        if (c.steps != null) 'steps_today': c.steps,
+        if (c.sleepHours != null) 'sleep_last_night_h': c.sleepHours,
+        if (c.mood != null) 'mood': c.mood,
+        if (c.energy != null) 'energy_1_to_5': c.energy,
+        if (c.stress != null) 'stress_1_to_5': c.stress,
       };
     } catch (_) {
       return {};

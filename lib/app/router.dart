@@ -10,6 +10,9 @@ import '../features/auth/auth_screen.dart';
 import '../features/coach/coach_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/log/log_screen.dart';
+import '../features/focus/focus_screen.dart';
+import '../features/goals/goals_screen.dart';
+import '../features/maintenance/maintenance_screen.dart';
 import '../features/notes/quick_notes_screen.dart';
 import '../features/nutrients/nutrients_screen.dart';
 import '../features/onboarding/basics_screen.dart';
@@ -70,6 +73,9 @@ final appRouter = GoRouter(
     GoRoute(path: '/onboarding/plan', builder: (context, state) => const PlanScreen()),
     GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
     GoRoute(path: '/admin', builder: (context, state) => const AdminScreen()),
+    GoRoute(path: '/focus', builder: (context, state) => const FocusScreen()),
+    GoRoute(path: '/goals', builder: (context, state) => const GoalsScreen()),
+    GoRoute(path: '/maintenance', builder: (context, state) => const MaintenanceScreen()),
     GoRoute(path: '/nutrients', builder: (context, state) => const NutrientsScreen()),
     GoRoute(path: '/insights', builder: (context, state) => const InsightsScreen()),
     // Main app: these four share the bottom menu.

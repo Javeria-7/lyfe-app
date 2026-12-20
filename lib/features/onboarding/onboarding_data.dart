@@ -11,6 +11,12 @@ class OnboardingData {
   String activity = 'light'; // sedentary | light | moderate | very_active
   String goal = 'maintain'; // lose | maintain | gain (what the engine uses)
   String goalDetail = 'eat_better'; // what the user actually picked
+  int? calorieTarget; // chosen on the maintenance screen; null = use the formula
+  final Set<String> goals = {}; // several goals at once, e.g. lose_fat + build_muscle
+  String macroStyle = 'auto'; // auto | balanced | high_protein | lower_carb | performance
+
+  /// Goals used by the plan (old profiles only have goalDetail).
+  Set<String> get allGoals => goals.isNotEmpty ? goals : {goalDetail};
 
   // Your day
   String? role;
@@ -49,6 +55,11 @@ class OnboardingData {
     goal = d.goal;
     goalDetail = d.goalDetail;
     cycleSync = d.cycleSync;
+    calorieTarget = d.calorieTarget;
+    macroStyle = d.macroStyle;
+    goals
+      ..clear()
+      ..addAll(d.goals);
     conditions
       ..clear()
       ..addAll(d.conditions);
@@ -76,7 +87,10 @@ class OnboardingData {
       ..activity = row['activity'] as String? ?? 'light'
       ..goal = row['goal'] as String? ?? 'maintain'
       ..goalDetail = row['goal_detail'] as String? ?? 'eat_better'
-      ..cycleSync = row['cycle_sync'] as bool? ?? false;
+      ..cycleSync = row['cycle_sync'] as bool? ?? false
+      ..calorieTarget = (row['calorie_target'] as num?)?.toInt()
+      ..macroStyle = row['macro_style'] as String? ?? 'auto';
+    d.goals.addAll(((row['goals'] as List?) ?? const []).cast<String>());
     d.conditions.addAll(((row['conditions'] as List?) ?? const []).cast<String>());
     return d;
   }
@@ -94,6 +108,8 @@ class OnboardingData {
         'activity': activity,
         'goal': goal,
         'goal_detail': goalDetail,
+        'goals': allGoals.toList(),
+        'macro_style': macroStyle,
         'life_stage': 'none',
         'conditions': conditions.toList(),
         'timezone': 'Asia/Karachi',

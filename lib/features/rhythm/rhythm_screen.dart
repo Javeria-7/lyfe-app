@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../widgets/gradient_button.dart';
 import '../cycle/cycle_card.dart';
+import 'checkin.dart';
+import 'measurements.dart';
 import 'rhythm_repository.dart';
 import 'weight_trend.dart';
 
@@ -17,12 +20,16 @@ class RhythmScreen extends StatefulWidget {
 
 class _RhythmScreenState extends State<RhythmScreen> {
   final _repo = RhythmRepository();
+  final _checkins = CheckinRepository();
   RhythmData? _data;
+  CheckinData? _checkin;
   String? _error;
 
   static const kinds = [
-    ('push', 'push'), ('pull', 'pull'), ('legs', 'legs'), ('upper', 'upper'),
-    ('full_body', 'full body'), ('cardio', 'cardio'), ('sports', 'sports'), ('rest', 'rest'),
+    ('full_body', 'full body'), ('legs', 'legs'), ('glutes', 'glutes'), ('push', 'push'),
+    ('pull', 'pull'), ('upper', 'upper'), ('core', 'core / abs'), ('hiit', 'HIIT'),
+    ('cardio', 'cardio'), ('walk', 'walk'), ('yoga', 'yoga'), ('pilates', 'pilates'),
+    ('stretch', 'stretch'), ('dance', 'dance'), ('sports', 'sports'), ('rest', 'rest'),
   ];
 
   @override
@@ -32,6 +39,7 @@ class _RhythmScreenState extends State<RhythmScreen> {
   }
 
   Future<void> _load() async {
+    _loadCheckin();
     try {
       final d = await _repo.load();
       if (mounted) setState(() {
@@ -40,6 +48,15 @@ class _RhythmScreenState extends State<RhythmScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _error = "Couldn't load. Pull down to try again.");
+    }
+  }
+
+  Future<void> _loadCheckin() async {
+    try {
+      final c = await _checkins.load();
+      if (mounted) setState(() => _checkin = c);
+    } catch (_) {
+      // cards stay hidden until the database step is done
     }
   }
 
@@ -73,10 +90,25 @@ class _RhythmScreenState extends State<RhythmScreen> {
                   padding: EdgeInsets.only(top: 60),
                   child: Center(child: CircularProgressIndicator()))
             else ...[
+              if (_checkin != null) ...[
+                CheckinCard(data: _checkin!, onChanged: _loadCheckin),
+                const SizedBox(height: 12),
+                StepsCard(data: _checkin!, onChanged: _loadCheckin),
+                const SizedBox(height: 12),
+              ],
               _WeightCard(
                 weights: d.weights,
                 onLog: () => _sheet(_WeightSheet(repo: _repo)),
               ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => context.go('/maintenance'),
+                icon: const Icon(Icons.local_fire_department_outlined, color: LyfeColors.lime),
+                label: const Text('find my real maintenance →',
+                    style: TextStyle(color: LyfeColors.lime, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 8),
+              const MeasurementsCard(),
               if (d.alert != null) ...[
                 const SizedBox(height: 12),
                 _WaterAlertCard(alert: d.alert!),
@@ -417,8 +449,50 @@ class _WorkoutSheet extends StatefulWidget {
 }
 
 class _WorkoutSheetState extends State<_WorkoutSheet> {
-  String _kind = 'legs';
+  String _kind = 'full_body';
+  String _place = 'gym';
   final _duration = TextEditingController();
+
+  /// Ready-made no-equipment routines. "reps" means seconds for timed moves.
+  static const _homePlans = <String, List<(String, int, int)>>{
+    'full body (beginner)': [
+      ('Squats', 3, 15), ('Push-ups (knees OK)', 3, 10), ('Glute bridges', 3, 15),
+      ('Plank (seconds)', 3, 30), ('Reverse lunges (each leg)', 3, 10), ('Jumping jacks (seconds)', 3, 30),
+    ],
+    'glutes & legs': [
+      ('Glute bridges', 3, 20), ('Sumo squats', 3, 15), ('Donkey kicks (each leg)', 3, 15),
+      ('Fire hydrants (each leg)', 3, 15), ('Step-ups on stairs (each leg)', 3, 12), ('Wall sit (seconds)', 3, 40),
+    ],
+    'upper body': [
+      ('Push-ups (knees OK)', 3, 12), ('Chair dips', 3, 12), ('Pike push-ups', 3, 8),
+      ('Superman hold (seconds)', 3, 20), ('Water-bottle rows (each arm)', 3, 15),
+    ],
+    'core / abs': [
+      ('Plank (seconds)', 3, 40), ('Dead bug (each side)', 3, 10), ('Bicycle crunches', 3, 20),
+      ('Side plank (seconds, each side)', 2, 25), ('Leg raises', 3, 12),
+    ],
+    '15-min HIIT': [
+      ('Jumping jacks (seconds)', 3, 40), ('Squat jumps', 3, 12), ('Mountain climbers (seconds)', 3, 30),
+      ('High knees (seconds)', 3, 30), ('Burpees', 3, 8),
+    ],
+  };
+
+  void _usePlan(String name) {
+    setState(() {
+      _exercises
+        ..clear()
+        ..addAll([for (final (n, sets, reps) in _homePlans[name]!) Exercise(name: n, sets: sets, reps: reps)]);
+      final kind = switch (name) {
+        'glutes & legs' => 'glutes',
+        'upper body' => 'upper',
+        'core / abs' => 'core',
+        '15-min HIIT' => 'hiit',
+        _ => 'full_body',
+      };
+      _kind = kind;
+      if (_duration.text.isEmpty) _duration.text = name == '15-min HIIT' ? '15' : '25';
+    });
+  }
   final List<Exercise> _exercises = [];
   bool _saving = false;
 
@@ -446,6 +520,7 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
     try {
       await widget.repo.addWorkout(
         kind: _kind,
+        place: _kind == 'rest' ? null : _place,
         durationMin: int.tryParse(_duration.text.trim()),
         exercises: _exercises,
       );
@@ -481,7 +556,8 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
           const SizedBox(width: 6),
           numField('sets', '${e.sets}', (v) => e.sets = int.tryParse(v) ?? e.sets),
           const SizedBox(width: 6),
-          numField('reps', '${e.reps}', (v) => e.reps = int.tryParse(v) ?? e.reps),
+          numField(e.name.contains('seconds') ? 'secs' : 'reps', '${e.reps}',
+              (v) => e.reps = int.tryParse(v) ?? e.reps),
           const SizedBox(width: 6),
           numField('kg', e.kg?.toStringAsFixed(0) ?? '', (v) => e.kg = double.tryParse(v)),
           IconButton(
@@ -506,8 +582,9 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(22),
             children: [
-              Text('what did you train?', style: lyfeDisplay(22)),
-              const Text('rest days count too', style: TextStyle(fontSize: 12, color: LyfeColors.muted)),
+              Text('what did you do?', style: lyfeDisplay(22)),
+              const Text('gym, home, a walk or a rest day: it all counts',
+                  style: TextStyle(fontSize: 12, color: LyfeColors.muted)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -533,6 +610,38 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                 ],
               ),
               if (!isRest) ...[
+                const SizedBox(height: 14),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'gym', label: Text('🏋️ gym')),
+                    ButtonSegment(value: 'home', label: Text('🏠 home')),
+                    ButtonSegment(value: 'outdoor', label: Text('🌳 outside')),
+                  ],
+                  selected: {_place},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => _place = v.first),
+                ),
+                if (_place == 'home') ...[
+                  const SizedBox(height: 12),
+                  const Text('no equipment? pick a ready routine:',
+                      style: TextStyle(fontSize: 12, color: LyfeColors.muted)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final name in _homePlans.keys)
+                        ActionChip(
+                          label: Text(name, style: const TextStyle(fontSize: 12)),
+                          avatar: const Icon(Icons.home_rounded, size: 16, color: LyfeColors.mint),
+                          backgroundColor: LyfeColors.field,
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
+                          onPressed: () => _usePlan(name),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 TextField(
                   controller: _duration,

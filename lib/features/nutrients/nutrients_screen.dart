@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../widgets/step_progress.dart';
 import '../onboarding/nutrition_plan.dart';
 import '../onboarding/onboarding_data.dart';
+import 'focus.dart';
 import 'nutrients.dart';
 
 /// Today's vitamins, minerals and limits, with "how to boost" for each one.
@@ -23,6 +24,9 @@ class _NutrientsScreenState extends State<NutrientsScreen> {
   List<Map<String, dynamic>> _logs = [];
   ({double protein, double proteinTarget})? _protein;
   String? _error;
+  final Set<String> _focus = {}; // skin, hair, energy, muscle, bones
+  int _waterMl = 0;
+  int _waterTarget = 2200;
 
   @override
   void initState() {
@@ -41,7 +45,11 @@ class _NutrientsScreenState extends State<NutrientsScreen> {
             .select('name, tag, protein_g, ${nutrientKeys.join(', ')}')
             .gte('eaten_at', start.toUtc().toIso8601String())
             .lt('eaten_at', start.add(const Duration(days: 1)).toUtc().toIso8601String()),
+        _db.from('water_logs').select('ml').gte('logged_at', start.toUtc().toIso8601String()),
       ]);
+      final water = (r[2] as List).fold<int>(0, (sum, w) => sum + ((w['ml'] as num?)?.toInt() ?? 0));
+      final row = r[0] as Map<String, dynamic>;
+      final focus = ((row['focus_areas'] as List?) ?? const []).cast<String>();
       final profile = OnboardingData.fromProfileRow(r[0] as Map<String, dynamic>);
       final NutritionPlan plan = computePlan(profile);
       final logs = (r[1] as List).cast<Map<String, dynamic>>();
@@ -55,10 +63,72 @@ class _NutrientsScreenState extends State<NutrientsScreen> {
           proteinTarget: plan.proteinG.toDouble(),
         );
         _error = null;
+        _waterMl = water;
+        _waterTarget = waterTargetMl(profile.sex);
+        _focus
+          ..clear()
+          ..addAll(focus.where((k) => focuses.any((f) => f.key == k)));
       });
     } catch (_) {
       if (mounted) setState(() => _error = "Couldn't load today. Pull down to retry.");
     }
+  }
+
+  Future<void> _toggleFocus(String key) async {
+    setState(() {
+      if (!_focus.remove(key)) _focus.add(key);
+    });
+    try {
+      await _db.from('profiles').update({'focus_areas': _focus.toList()}).eq('id', _db.auth.currentUser!.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text("Couldn't save your focus. Run the latest database step, then try again.")));
+      }
+    }
+  }
+
+  Widget _focusCard(FocusArea f) {
+    final p = _protein!;
+    Widget line(String text, double have, double need, String unit) {
+      final ok = have >= need;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(children: [
+          Icon(ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+              size: 16, color: ok ? LyfeColors.lime : LyfeColors.muted),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+          Text('${_fmt(have)} / ${_fmt(need)} $unit', style: const TextStyle(fontSize: 12, color: LyfeColors.soft)),
+        ]),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: LyfeColors.field,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: LyfeColors.violet.withValues(alpha: 0.35)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('${f.emoji} ${f.label}', style: lyfeDisplay(17)),
+        const SizedBox(height: 8),
+        for (final k in f.nutrients)
+          line('${nutrientByKey(k).emoji} ${nutrientByKey(k).label}', _totals![k]!, _targets![k]!, nutrientByKey(k).unit),
+        if (f.protein) line('💪 protein', p.protein, p.proteinTarget, 'g'),
+        line('💧 water', _waterMl.toDouble(), _waterTarget.toDouble(), 'ml'),
+        const SizedBox(height: 8),
+        for (final h in f.habits)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text('• $h', style: const TextStyle(fontSize: 12, height: 1.4, color: LyfeColors.soft)),
+          ),
+        const SizedBox(height: 6),
+        Text('🩺 ${f.check}', style: const TextStyle(fontSize: 12, height: 1.4, color: LyfeColors.lavender)),
+      ]),
+    );
   }
 
   void _openBoost(Nutrient n) => showModalBottomSheet<void>(
@@ -177,7 +247,29 @@ class _NutrientsScreenState extends State<NutrientsScreen> {
                 else if (lows.isNotEmpty && DateTime.now().hour >= 14)
                   _Hint('Low so far: ${lows.take(3).map((n) => n.label).join(', ')}. '
                       'Tap one to see easy foods that boost it.'),
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
+                Text('my focus', style: lyfeDisplay(18)),
+                const SizedBox(height: 4),
+                const Text('Pick what you want to feel or look better in. Lyfe shows what matters most for it.',
+                    style: TextStyle(fontSize: 12, color: LyfeColors.muted)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final f in focuses)
+                    ChoiceChip(
+                      label: Text('${f.emoji} ${f.label}'),
+                      selected: _focus.contains(f.key),
+                      showCheckmark: false,
+                      selectedColor: LyfeColors.violet,
+                      backgroundColor: LyfeColors.field,
+                      side: BorderSide.none,
+                      shape: const StadiumBorder(),
+                      labelStyle: TextStyle(
+                          fontSize: 13, color: _focus.contains(f.key) ? LyfeColors.bgDeep : LyfeColors.soft),
+                      onSelected: (_) => _toggleFocus(f.key),
+                    ),
+                ]),
+                for (final f in focuses.where((f) => _focus.contains(f.key))) _focusCard(f),
+                const SizedBox(height: 16),
                 Text('keep under', style: lyfeDisplay(18)),
                 const SizedBox(height: 8),
                 for (final n in nutrients.where((n) => n.isLimit)) _row(n),
@@ -192,7 +284,11 @@ class _NutrientsScreenState extends State<NutrientsScreen> {
                       style: const TextStyle(fontSize: 13, color: LyfeColors.soft),
                     ),
                   ),
-                for (final n in nutrients.where((n) => !n.isLimit)) _row(n),
+                for (final n in [
+                  ...focusNutrients(_focus).map(nutrientByKey),
+                  ...nutrients.where((n) => !n.isLimit && !focusNutrients(_focus).contains(n.key)),
+                ])
+                  _row(n),
                 const SizedBox(height: 12),
                 const Text(
                   'Targets: NIH daily values for your age and sex. Limits: WHO. '
